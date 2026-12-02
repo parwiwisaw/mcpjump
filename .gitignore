@@ -7,4 +7,7 @@ coverage.json
 .DS_Store
 /npm/tools/node_modules
 /.agents
+/.claude
 /HANDOFF*.md
+__pycache__/
+*.pyc

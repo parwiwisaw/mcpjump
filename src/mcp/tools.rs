@@ -18,6 +18,8 @@ pub struct ToolList {
     pub tools: Vec<Tool>,
     /// How many tools were skipped for an invalid name.
     pub skipped: u64,
+    /// How many tools were skipped for invalid Modern `x-mcp-header` annotations.
+    pub invalid_headers: u64,
 }
 
 /// Whether `name` follows the tool naming rule: 1 to 128 characters from
@@ -48,6 +50,7 @@ pub async fn scan(
     for _ in 0..limits.max_tool_pages {
         let page = session.list_tools_page(cursor).await?;
         tally.add(&page, limits)?;
+        list.invalid_headers = list.invalid_headers.saturating_add(page.invalid_headers);
         for tool in page.tools {
             if !valid_name(&tool.name) {
                 list.skipped += 1;

@@ -44,6 +44,7 @@ fn urls_must_be_https_or_loopback_http() {
     for valid in [
         "https://example.com/mcp",
         "http://localhost:8080/mcp",
+        "http://localhost.:8080/mcp",
         "http://LOCALHOST/mcp",
         "http://127.0.0.1/mcp",
         "http://[::1]/mcp",
@@ -84,6 +85,8 @@ fn urls_must_be_https_or_loopback_http() {
 
 #[test]
 fn loopback_needs_a_loopback_host() {
+    assert!(is_loopback(&Url::parse("http://localhost./").unwrap()));
+    assert!(!is_loopback(&Url::parse("http://api.localhost./").unwrap()));
     assert!(!is_loopback(&Url::parse("data:text/plain,x").unwrap()));
     assert!(!is_loopback(&Url::parse("http://10.0.0.1/").unwrap()));
     assert!(!is_loopback(&Url::parse("http://[::2]/").unwrap()));

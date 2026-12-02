@@ -157,12 +157,13 @@ async fn modern(
     })
 }
 
-/// Whether `resource` covers `server`: the same origin, and a path equal
-/// to the server's or a prefix of it ending on a segment boundary.
+/// Whether `resource` covers `server`: an HTTP(S) URL on the same origin,
+/// with a path equal to the server's or a prefix of it ending on a segment boundary.
 pub(crate) fn resource_matches(resource: &Url, server: &Url) -> bool {
     let prefix = resource.path().trim_end_matches('/');
     let path = server.path().trim_end_matches('/');
-    resource.origin() == server.origin()
+    matches!(resource.scheme(), "https" | "http")
+        && resource.origin() == server.origin()
         && resource.query().is_none()
         && resource.fragment().is_none()
         && path
@@ -343,6 +344,7 @@ mod tests {
             "https://service.example/resources/cli",
             "https://other.example/resources/client",
             "http://service.example/resources/client",
+            "blob:https://service.example/resources/client",
             "https://service.example/resources/client?x=1",
             "https://service.example/resources/client#x",
         ] {

@@ -4,8 +4,10 @@ use std::sync::Mutex;
 use std::time::Duration;
 
 use mcpjump::error::Error;
+use mcpjump::sys::deadline::clipped_wait;
 use mcpjump::sys::terminal::Terminal;
 use tokio::sync::mpsc::{Receiver, Sender, channel};
+use tokio::time::Instant;
 
 /// Answers every read with `answer` and records the bounds it was given.
 /// Pasted lines are scripted too; without them stdin is not a terminal.
@@ -52,8 +54,14 @@ impl Default for ScriptedTerminal {
 }
 
 impl Terminal for ScriptedTerminal {
-    fn read_stdin(&self, limit: u64, timeout: Duration) -> Result<String, Error> {
-        self.reads.lock().unwrap().push((limit, timeout));
+    fn read_stdin(
+        &self,
+        limit: u64,
+        timeout: Duration,
+        deadline: Option<Instant>,
+    ) -> Result<String, Error> {
+        let effective = clipped_wait(timeout, deadline, Instant::now()).duration;
+        self.reads.lock().unwrap().push((limit, effective));
         self.answer.clone()
     }
 

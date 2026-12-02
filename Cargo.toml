@@ -24,16 +24,16 @@ jsonschema = { version = "=0.58.2", default-features = false }
 keyring-core = "1.0.0"
 reqwest = { version = "0.13.5", default-features = false, features = ["rustls", "http2", "json", "stream"] }
 # Pinned exactly: an upgrade must pass the hostile fixtures again.
-rmcp = { version = "=3.5.0", default-features = false, features = [] }
+rmcp = { version = "=3.12.0", default-features = false, features = [] }
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = { version = "1.0.151", features = ["preserve_order"] }
 sha2 = "0.11.0"
 # The single parser used by the bounded HTTP SSE reader.
 sse-stream = "=0.2.6"
 tempfile = "3.27.0"
-tokio = { version = "1.53.1", features = ["io-util", "net", "rt", "sync", "time"] }
+tokio = { version = "1.54.1", features = ["io-util", "net", "rt", "sync", "time"] }
 toml_edit = { version = "0.25.15", features = ["serde"] }
-url = { version = "2.5.8", features = ["serde"] }
+url = { version = "2.5.9", features = ["serde"] }
 webbrowser = "1.2.4"
 
 [target.'cfg(unix)'.dependencies]
@@ -54,7 +54,7 @@ mimalloc = { version = "=0.1.52", default-features = false }
 [dev-dependencies]
 assert_cmd = "2.2.2"
 axum = { version = "0.8.9", default-features = false, features = ["http1", "tokio"] }
-tokio = { version = "1.53.1", features = ["macros", "net", "rt-multi-thread", "time"] }
+tokio = { version = "1.54.1", features = ["macros", "net", "rt-multi-thread", "time"] }
 
 [lints.rust]
 unsafe_code = "forbid"

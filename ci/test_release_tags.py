@@ -98,6 +98,15 @@ class ReleaseTagTests(unittest.TestCase):
                 self.assertTrue(tag in calls or '--tag=' + tag in calls)
                 self.assertFalse(injected)
 
+    def test_workflow_uses_verified_installer_scoped_permissions_and_timeouts(self) -> None:
+        text = read_bounded(ROOT / '.github/workflows/release.yml')
+        self.assertNotIn('cargo-dist-installer', text)
+        self.assertNotIn('matrix.install_dist', text)
+        self.assertEqual(text.count('ci/install_cargo_dist.py'), 2)
+        self.assertIn('\npermissions:\n  "contents": "read"\n', text)
+        self.assertEqual(text.count('"contents": "write"'), 1)
+        self.assertEqual(text.count('timeout-minutes:'), 6)
+
 
 if __name__ == '__main__':
     unittest.main()

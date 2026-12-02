@@ -38,25 +38,25 @@ rustc --version
 cargo --version
 ```
 
-The following commands use a POSIX shell on macOS or Linux. Once the public
-GitHub repository exists, clone it to your machine:
+The following commands use a POSIX shell on macOS or Linux. Clone the
+repository and enter its directory:
 
 ```sh
-mkdir -p ~/code/personal-public
-git clone https://github.com/parwiwisaw/mcpjump.git ~/code/personal-public/mcpjump
+git clone https://github.com/parwiwisaw/mcpjump.git
+cd mcpjump
 ```
 
-If you already have this checkout, skip the clone. Build and run the local binary:
+Build and run the local binary:
 
 ```sh
-cargo build --locked --release --manifest-path ~/code/personal-public/mcpjump/Cargo.toml
-~/code/personal-public/mcpjump/target/release/mcpjump --version
+cargo build --locked --release
+./target/release/mcpjump --version
 ```
 
 To install the command for use from any directory:
 
 ```sh
-cargo install --locked --path ~/code/personal-public/mcpjump
+cargo install --locked --path .
 mcpjump --version
 ```
 
@@ -73,15 +73,15 @@ mcpjump --version
 To update an existing checkout and reinstall:
 
 ```sh
-git -C ~/code/personal-public/mcpjump pull --ff-only
-cargo install --locked --path ~/code/personal-public/mcpjump
+git pull --ff-only
+cargo install --locked --path .
 mcpjump --version
 ```
 
 ### Planned release channels
 
-These commands become available after the repository and package names are
-registered and the first release is published.
+These commands become available after the package names are registered and the
+first release is published.
 
 | Channel | Install command |
 | --- | --- |
@@ -376,22 +376,20 @@ Use a separate absolute `MCPJUMP_HOME` for manual experiments. Automated tests u
 loopback fixtures and do not register clients with third-party OAuth servers.
 
 ```sh
-cargo fmt --manifest-path ~/code/personal-public/mcpjump/Cargo.toml --check
-cargo clippy --manifest-path ~/code/personal-public/mcpjump/Cargo.toml \
-  --locked --all-targets -- -D warnings
-cargo test --manifest-path ~/code/personal-public/mcpjump/Cargo.toml --locked
+cargo fmt --check
+cargo clippy --locked --all-targets -- -D warnings
+cargo test --locked
 ```
 
 The project also requires rustdoc, MSRV 1.89, dependency and composition checks,
 and 100% line, function, region, and branch coverage. The OS keyring contract
-needs an unlocked native keyring. Full gate commands are recorded in the handoff;
-cross-platform verification runs in CI after an approved push.
+needs an unlocked native keyring. Cross-platform verification runs in CI.
 
 Release workflows use cargo-dist 0.33.0. After changing its configuration, run
-`python3 ~/code/personal-public/mcpjump/ci/normalize_dist_workflow.py` with `dist`
-installed. The command regenerates the workflow and applies checked quoting and
-redirection fixes to the pinned template. CI checks the result against the committed
-workflow, and runs actionlint with ShellCheck.
+`python3 ci/normalize_dist_workflow.py` from the repository root with `dist`
+installed. The command regenerates the workflow and applies checked quoting,
+permission, installer, and tag-safety fixes to the pinned template. CI checks
+the result against the committed workflow, and runs actionlint with ShellCheck.
 
 ## License
 

@@ -268,6 +268,7 @@ impl ClientSession {
             )
         })?;
         let mut tools = Vec::new();
+        let mut invalid_headers = 0_u64;
         for tool in list.tools {
             let definition = json!(tool);
             let tool = Tool {
@@ -277,6 +278,7 @@ impl ClientSession {
             if self.opened.modern {
                 let Some(annotations) = param_headers::annotations(&tool.definition["inputSchema"])
                 else {
+                    invalid_headers = invalid_headers.saturating_add(1);
                     continue;
                 };
                 self.opened.remember(&self.endpoint, &tool, annotations)?;
@@ -285,6 +287,7 @@ impl ClientSession {
         }
         Ok(ToolPage {
             tools,
+            invalid_headers,
             received_count,
             received_bytes,
             next_cursor: list.next_cursor,

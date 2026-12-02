@@ -98,18 +98,30 @@ fn cell(value: &Value) -> String {
     }
 }
 
-/// Escapes control characters except newline and tab, so server-supplied text
-/// cannot drive the terminal.
+/// Escapes control and bidirectional-override characters except newline and
+/// tab, so server-supplied text cannot drive or visually spoof the terminal.
 pub(crate) fn escape(text: &str) -> String {
     let mut escaped = String::with_capacity(text.len());
     for c in text.chars() {
-        if c.is_control() && c != '\n' && c != '\t' {
+        if is_unsafe_terminal_char(c) {
             escaped.extend(c.escape_unicode());
         } else {
             escaped.push(c);
         }
     }
     escaped
+}
+
+fn is_unsafe_terminal_char(c: char) -> bool {
+    (c.is_control() && c != '\n' && c != '\t')
+        || matches!(
+            c,
+            '\u{061C}'
+                | '\u{200E}'
+                | '\u{200F}'
+                | '\u{202A}'..='\u{202E}'
+                | '\u{2066}'..='\u{2069}'
+        )
 }
 
 #[cfg(test)]
@@ -153,8 +165,8 @@ mod tests {
     #[test]
     fn text_escapes_control_characters_except_newline_and_tab() {
         assert_eq!(
-            escape("a\u{1b}[31m\u{7f}\u{9b}\n\tb"),
-            "a\\u{1b}[31m\\u{7f}\\u{9b}\n\tb"
+            escape("a\u{1b}[31m\u{7f}\u{9b}\u{061c}\u{200e}\u{200f}\u{202e}\u{2066}\n\tb"),
+            "a\\u{1b}[31m\\u{7f}\\u{9b}\\u{61c}\\u{200e}\\u{200f}\\u{202e}\\u{2066}\n\tb"
         );
         assert_eq!(text(&json!("x\u{7}")), "x\\u{7}\n");
     }

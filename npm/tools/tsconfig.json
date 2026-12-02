@@ -9,5 +9,5 @@
     "types": ["node"],
     "typeRoots": ["./node_modules/@types"]
   },
-  "files": ["../bin/mcpjump.js", "../pack.mjs"]
+  "files": ["../bin/mcpjump.js", "../pack.mjs", "../publish.mjs"]
 }

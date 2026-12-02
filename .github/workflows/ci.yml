@@ -73,8 +73,8 @@ jobs:
           package-manager-cache: false
       - run: npm ci --prefix "$GITHUB_WORKSPACE/npm/tools" --ignore-scripts --no-audit --no-fund
       - run: node "$GITHUB_WORKSPACE/npm/tools/node_modules/typescript/bin/tsc" --project "$GITHUB_WORKSPACE/npm/tools/tsconfig.json"
-      - run: node "$GITHUB_WORKSPACE/npm/tools/node_modules/eslint/bin/eslint.js" --config "$GITHUB_WORKSPACE/npm/tools/eslint.config.mjs" "$GITHUB_WORKSPACE/npm/bin/mcpjump.js" "$GITHUB_WORKSPACE/npm/pack.mjs"
-      - run: node --test --test-timeout=35000 "$GITHUB_WORKSPACE/npm/tests/launcher.test.mjs" "$GITHUB_WORKSPACE/npm/tests/pack.test.mjs"
+      - run: node "$GITHUB_WORKSPACE/npm/tools/node_modules/eslint/bin/eslint.js" --config "$GITHUB_WORKSPACE/npm/tools/eslint.config.mjs" "$GITHUB_WORKSPACE/npm/bin/mcpjump.js" "$GITHUB_WORKSPACE/npm/pack.mjs" "$GITHUB_WORKSPACE/npm/publish.mjs"
+      - run: node --test --test-timeout=35000 "$GITHUB_WORKSPACE/npm/tests/launcher.test.mjs" "$GITHUB_WORKSPACE/npm/tests/pack.test.mjs" "$GITHUB_WORKSPACE/npm/tests/publish.test.mjs"
 
   check:
     name: check (${{ matrix.os }})

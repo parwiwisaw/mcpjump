@@ -60,7 +60,7 @@ def normalize_tags(text: str) -> str:
     text = replace_once(
         text,
         'permissions:\n  "contents": "write"\n',
-        'permissions:\n  "contents": "write"\n\nenv:\n'
+        'permissions:\n  "contents": "read"\n\nenv:\n'
         "  RELEASE_TAG: ${{ !github.event.pull_request && github.ref_name || '' }}\n",
     )
     text = replace_once(
@@ -111,8 +111,73 @@ def normalize_tag_arguments(text: str) -> str:
     return text
 
 
+def normalize_security_and_bounds(text: str) -> str:
+    setup_python = (
+        '      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97\n'
+        '        with:\n'
+        '          python-version: "3.13"\n'
+    )
+    text = replace_once(
+        text,
+        '      - name: Install dist\n'
+        '        # we specify bash to get pipefail; it guards against the `curl` command\n'
+        "        # failing. otherwise `sh` won't catch that `curl` returned non-0\n"
+        '        shell: bash\n'
+        '        run: "curl --proto \'=https\' --tlsv1.2 -LsSf https://github.com/axodotdev/cargo-dist/releases/download/v0.33.0/cargo-dist-installer.sh | sh"',
+        setup_python
+        + '      - name: Install dist\n'
+        + '        run: python -B -W error "$GITHUB_WORKSPACE/ci/install_cargo_dist.py"\n'
+        + '      - name: Stage verified dist for cache\n'
+        + '        shell: bash\n'
+        + '        run: install -Dm755 "$(command -v dist)" "$HOME/.cargo/bin/dist"',
+    )
+    text = replace_once(
+        text,
+        '      - name: Install dist\n'
+        '        run: ${{ matrix.install_dist.run }}',
+        setup_python
+        + '      - name: Install dist\n'
+        + '        shell: bash\n'
+        + '        run: python -B -W error "$GITHUB_WORKSPACE/ci/install_cargo_dist.py"',
+    )
+    job_bounds = (
+        (
+            '  plan:\n    runs-on: "ubuntu-22.04"\n',
+            '  plan:\n    runs-on: "ubuntu-22.04"\n    timeout-minutes: 10\n',
+        ),
+        (
+            '    runs-on: ${{ matrix.runner }}\n',
+            '    runs-on: ${{ matrix.runner }}\n    timeout-minutes: 45\n',
+        ),
+        (
+            '  build-global-artifacts:\n    needs:\n      - plan\n      - build-local-artifacts\n    runs-on: "ubuntu-22.04"\n',
+            '  build-global-artifacts:\n    needs:\n      - plan\n      - build-local-artifacts\n    runs-on: "ubuntu-22.04"\n    timeout-minutes: 15\n',
+        ),
+        (
+            '  host:\n    needs:\n      - plan\n      - build-local-artifacts\n      - build-global-artifacts\n',
+            '  host:\n    needs:\n      - plan\n      - build-local-artifacts\n      - build-global-artifacts\n'
+            '    timeout-minutes: 15\n'
+            '    permissions:\n'
+            '      "contents": "write"\n',
+        ),
+        (
+            '  publish-homebrew-formula:\n    needs:\n      - plan\n      - host\n    runs-on: "ubuntu-22.04"\n',
+            '  publish-homebrew-formula:\n    needs:\n      - plan\n      - host\n    runs-on: "ubuntu-22.04"\n    timeout-minutes: 15\n',
+        ),
+        (
+            "    if: ${{ always() && needs.host.result == 'success' && (needs.publish-homebrew-formula.result == 'skipped' || needs.publish-homebrew-formula.result == 'success') && (needs.custom-publish-npm.result == 'skipped' || needs.custom-publish-npm.result == 'success') && (needs.custom-publish-crates.result == 'skipped' || needs.custom-publish-crates.result == 'success') }}\n"
+            '    runs-on: "ubuntu-22.04"\n',
+            "    if: ${{ always() && needs.host.result == 'success' && (needs.publish-homebrew-formula.result == 'skipped' || needs.publish-homebrew-formula.result == 'success') && (needs.custom-publish-npm.result == 'skipped' || needs.custom-publish-npm.result == 'success') && (needs.custom-publish-crates.result == 'skipped' || needs.custom-publish-crates.result == 'success') }}\n"
+            '    runs-on: "ubuntu-22.04"\n    timeout-minutes: 10\n',
+        ),
+    )
+    for before, after in job_bounds:
+        text = replace_once(text, before, after)
+    return text
+
+
 def normalize(text: str) -> str:
-    return normalize_tags(normalize_shell(text))
+    return normalize_security_and_bounds(normalize_tags(normalize_shell(text)))
 
 
 def read_bounded(filename: Path) -> str:

@@ -15,7 +15,7 @@ use crate::config::model::ServerEntry;
 use crate::config::validate::ServerName;
 use crate::error::{Error, ErrorKind};
 use crate::mcp::session::{McpSession, Tool};
-use crate::mcp::tools::scan;
+use crate::mcp::tools::{ToolList, scan};
 use crate::sys::deadline;
 
 /// Protocol attempts one command may make: Modern, one version retry,
@@ -92,7 +92,7 @@ async fn list(
             .map(|(found, warnings)| (found.definition, warnings)),
         None => scan(session, limits, None).await.map(|list| {
             let tools = list.tools.iter().map(summary).collect();
-            (Value::Array(tools), skipped(list.skipped))
+            (Value::Array(tools), warnings(&list))
         }),
     }
 }
@@ -108,7 +108,7 @@ pub(crate) async fn find(
     tool: &str,
 ) -> Result<(Tool, Vec<String>), Error> {
     let list = scan(session, limits, Some(tool)).await?;
-    let warnings = skipped(list.skipped);
+    let warnings = warnings(&list);
     list.tools
         .into_iter()
         .next()
@@ -128,12 +128,19 @@ fn summary(tool: &Tool) -> Value {
     Value::Object(fields)
 }
 
-/// Tool names are server-supplied, so the warning gives only the count.
-fn skipped(count: u64) -> Vec<String> {
-    (count > 0)
-        .then(|| format!("skipped {count} tools with invalid names"))
-        .into_iter()
-        .collect()
+/// Tool names and schemas are server-supplied, so warnings give only counts.
+fn warnings(list: &ToolList) -> Vec<String> {
+    [
+        (list.skipped, "skipped {n} tools with invalid names"),
+        (
+            list.invalid_headers,
+            "skipped {n} tools with invalid x-mcp-header annotations",
+        ),
+    ]
+    .into_iter()
+    .filter(|(count, _)| *count > 0)
+    .map(|(count, template)| template.replace("{n}", &count.to_string()))
+    .collect()
 }
 
 fn unknown_tool(server: &ServerName, tool: &str) -> Error {

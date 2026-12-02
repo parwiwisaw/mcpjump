@@ -35,11 +35,4 @@ jobs:
       - name: Package release archives
         run: node "$GITHUB_WORKSPACE/npm/pack.mjs" "$GITHUB_WORKSPACE/artifacts" "$RUNNER_TEMP/npm-packages"
       - name: Publish platform packages, then the wrapper
-        shell: bash
-        run: |
-          set -euo pipefail
-          for package in "$RUNNER_TEMP"/npm-packages/mcpjump-cli-*.tgz; do
-            timeout 60 npm publish "$package" --access public --provenance --ignore-scripts
-          done
-          version=$(node -p "require(process.env.GITHUB_WORKSPACE + '/npm/package.json').version")
-          timeout 60 npm publish "$RUNNER_TEMP/npm-packages/mcpjump-${version}.tgz" --access public --provenance --ignore-scripts
+        run: node "$GITHUB_WORKSPACE/npm/publish.mjs" "$RUNNER_TEMP/npm-packages"

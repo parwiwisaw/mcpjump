@@ -18,6 +18,9 @@ use crate::mcp::rpc::{EventStream, protocol_error};
 use crate::mcp::streamable::initialize;
 use crate::mcp::wire::{Media, media, reject_auth};
 
+/// Data-less `retry:` control blocks allowed before the `endpoint` event.
+const MAX_PREAMBLE_CONTROLS: usize = 4;
+
 /// Opens the GET endpoint, then initializes offering 2024-11-05.
 pub(crate) async fn open(endpoint: &Endpoint) -> Result<Opened, Error> {
     let (transport, events) = SseTransport::connect(endpoint).await?;
@@ -47,9 +50,7 @@ impl SseTransport {
         let response = endpoint.http.send(request, deadline).await?;
         check_stream(&response, &origin)?;
         let mut events = events(response, endpoint.bounds.stream(endpoint.bounds.deadline));
-        let first = timeout_at(deadline, events.next())
-            .await
-            .map_err(|_| request_timeout(&origin))?;
+        let first = first_event(&mut events, deadline, &origin).await?;
         let url = post_url(first, &endpoint.url, &origin)?;
         Ok((Self { url }, events))
     }
@@ -102,6 +103,28 @@ fn check_stream(response: &Response, origin: &str) -> Result<(), Error> {
             format!("{origin} did not open an SSE stream (HTTP {status})"),
         ))
     }
+}
+
+/// Reads past bounded data-less `retry:` control blocks to the first event.
+async fn first_event(
+    events: &mut EventStream,
+    deadline: tokio::time::Instant,
+    origin: &str,
+) -> Result<Option<Result<Sse, SseError>>, Error> {
+    for _ in 0..=MAX_PREAMBLE_CONTROLS {
+        let item = timeout_at(deadline, events.next())
+            .await
+            .map_err(|_| request_timeout(origin))?;
+        if matches!(item, Some(Ok(ref event)) if is_retry_only(event)) {
+            continue;
+        }
+        return Ok(item);
+    }
+    Ok(None)
+}
+
+const fn is_retry_only(event: &Sse) -> bool {
+    event.event.is_none() && event.data.is_none() && event.id.is_none() && event.retry.is_some()
 }
 
 /// The POST URL from the stream's first item, which must be an `endpoint`
@@ -195,5 +218,13 @@ mod tests {
             )))),
             ErrorKind::UrlRejected
         );
+        assert!(!is_retry_only(&event(Some("endpoint"), None)));
+        assert!(!is_retry_only(&event(None, Some("x"))));
+        let mut retry = event(None, None);
+        assert!(!is_retry_only(&retry));
+        retry.retry = Some(3000);
+        assert!(is_retry_only(&retry));
+        retry.id = Some("1".to_owned());
+        assert!(!is_retry_only(&retry));
     }
 }

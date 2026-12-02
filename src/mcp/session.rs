@@ -26,6 +26,8 @@ pub struct Tool {
 pub struct ToolPage {
     /// The tools retained after transport-specific filtering.
     pub tools: Vec<Tool>,
+    /// Definitions omitted for invalid Modern `x-mcp-header` annotations.
+    pub invalid_headers: u64,
     /// All definitions received on this page, before filtering.
     pub received_count: u64,
     /// Serialized raw definition bytes, excluding the response envelope.

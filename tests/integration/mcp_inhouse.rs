@@ -134,6 +134,7 @@ async fn modern_header_metadata_is_bounded_and_invalid_tools_are_dropped() {
     let mut connection = connect(quick(&fixture, None)).await.unwrap();
     let page = connection.session.list_tools_page(None).await.unwrap();
     assert_eq!(page.tools.len(), 1);
+    assert_eq!(page.invalid_headers, 1);
     assert_eq!(page.tools[0].name, "good");
     connection.session.close().await;
     fixture.finished();

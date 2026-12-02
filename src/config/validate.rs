@@ -99,11 +99,14 @@ pub fn parse_server_url(raw: &str) -> Result<Url, Error> {
     Ok(url)
 }
 
-/// Whether the URL's host is `localhost` or a loopback IP address.
+/// Whether the URL's host is `localhost` (including `localhost.`) or a
+/// loopback IP address.
 #[must_use]
 pub fn is_loopback(url: &Url) -> bool {
     match url.host() {
-        Some(Host::Domain(domain)) => domain.eq_ignore_ascii_case("localhost"),
+        Some(Host::Domain(domain)) => domain
+            .trim_end_matches('.')
+            .eq_ignore_ascii_case("localhost"),
         Some(Host::Ipv4(ip)) => IpAddr::V4(ip).is_loopback(),
         Some(Host::Ipv6(ip)) => IpAddr::V6(ip).is_loopback(),
         None => false,

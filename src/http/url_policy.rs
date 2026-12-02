@@ -36,8 +36,10 @@ pub fn host_category(url: &Url) -> HostCategory {
     }
 }
 
-/// `url` lowercases the domains of `http` and `https` URLs.
+/// `url` lowercases the domains of `http` and `https` URLs. Trailing DNS
+/// root dots are stripped so `localhost.` matches `localhost`.
 fn domain_category(domain: &str) -> HostCategory {
+    let domain = domain.trim_end_matches('.');
     if domain == "localhost" || domain.ends_with(".localhost") {
         HostCategory::Loopback
     } else {

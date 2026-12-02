@@ -40,10 +40,19 @@ impl FakeSession {
         });
         self.pages.push_back(Ok(ToolPage {
             tools,
+            invalid_headers: 0,
             received_count,
             received_bytes,
             next_cursor: next_cursor.map(str::to_owned),
         }));
+        self
+    }
+
+    /// Marks the most recently added page as having omitted `count` Modern tools.
+    pub(crate) fn invalid_headers(mut self, count: u64) -> Self {
+        if let Some(Ok(page)) = self.pages.back_mut() {
+            page.invalid_headers = count;
+        }
         self
     }
 

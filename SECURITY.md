@@ -6,10 +6,6 @@ Please report vulnerabilities privately through GitHub's
 [private vulnerability reporting](https://github.com/parwiwisaw/mcpjump/security/advisories/new).
 Do not open a public issue.
 
-The public repository and reporting channel are pending registration. Until that
-channel exists, report privately to the repository owner through an existing
-private contact rather than posting credential material publicly.
-
 Include the mcpjump version, your operating system, and the steps to reproduce.
 Never include real access tokens, refresh tokens, or client secrets in a report.
 
@@ -73,17 +69,20 @@ notarization are deferred.
 
 ## URL and HTTP policy
 
-Configured server URLs require HTTPS, except HTTP on loopback-class hosts.
+Configured server URLs require HTTPS, except plain HTTP on `localhost`
+(including `localhost.`) and loopback IP addresses (`127.0.0.0/8` and `::1`).
 User information in URLs and fragments are rejected. Advertised metadata and
-OAuth URLs require HTTPS, except loopback HTTP for a server already configured
-on loopback HTTP. Loopback includes `localhost`, `*.localhost`, loopback IPs,
-and unspecified addresses.
+OAuth URLs require HTTPS, except plain HTTP on those same loopback hosts for a
+server already configured on loopback HTTP.
 
-Advertised literal private, link-local, or loopback addresses are rejected when
-the configured server is not in the same address class. Public hostnames are
-not checked against their DNS-resolved addresses. DNS rebinding and a hostname
-resolving to a private address remain outside the MVP's protections; do not use
-an untrusted server as a general network-isolation boundary.
+Advertised literal private, link-local, or loopback-class destinations are
+rejected when the configured server is not in the same address class. That
+loopback destination class includes `localhost`, `*.localhost` (with or without
+a trailing dot), loopback IPs (including IPv4-mapped IPv6), and unspecified
+addresses (`0.0.0.0` and `::`). Public hostnames are not checked against their
+DNS-resolved addresses. DNS rebinding and a hostname resolving to a private
+address remain outside the MVP's protections; do not use an untrusted server as
+a general network-isolation boundary.
 
 Configured headers and bearer tokens are sent only to the configured server's
 origin. Legacy SSE message endpoints must share that origin. Allowed HTTP

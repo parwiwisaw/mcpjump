@@ -7,19 +7,26 @@ use std::thread;
 use std::time::Duration;
 
 use tokio::sync::mpsc::{Receiver, Sender, channel};
+use tokio::time::Instant;
 
 use crate::error::{Error, ErrorKind};
+use crate::sys::deadline::{self, Limit, Wait, clipped_wait};
 use crate::sys::worker::run_within;
 
 /// Reads from the user's terminal.
 pub trait Terminal: Debug + Sync {
     /// Reads all of standard input as UTF-8, at most `limit` bytes, within
-    /// `timeout`.
+    /// `timeout` and any overall command `deadline`.
     ///
     /// # Errors
-    /// `invalid_params` if the input is too large, not UTF-8, unreadable, or
-    /// does not end in time.
-    fn read_stdin(&self, limit: u64, timeout: Duration) -> Result<String, Error>;
+    /// `request_timeout` when `deadline` expires first; `invalid_params` if
+    /// the input is too large, not UTF-8, unreadable, or passes `timeout`.
+    fn read_stdin(
+        &self,
+        limit: u64,
+        timeout: Duration,
+        deadline: Option<Instant>,
+    ) -> Result<String, Error>;
 
     /// Lines the user pastes, each at most [`MAX_PASTE_BYTES`] plus one,
     /// trimmed, blank lines skipped. `None` when stdin is not a terminal.
@@ -34,13 +41,28 @@ pub const MAX_PASTE_BYTES: u64 = 8 * 1024;
 pub struct StdTerminal;
 
 impl Terminal for StdTerminal {
-    fn read_stdin(&self, limit: u64, timeout: Duration) -> Result<String, Error> {
-        let read = Box::new(move || read_bounded(&mut io::stdin().lock(), limit));
-        run_within(read, timeout).unwrap_or_else(|| Err(stdin_timeout(timeout)))
+    fn read_stdin(
+        &self,
+        limit: u64,
+        timeout: Duration,
+        deadline: Option<Instant>,
+    ) -> Result<String, Error> {
+        deadline::operation(deadline, || {
+            let budget = clipped_wait(timeout, deadline, Instant::now());
+            let read = Box::new(move || read_bounded(&mut io::stdin().lock(), limit));
+            run_within(read, budget.duration).unwrap_or_else(|| Err(stdin_wait_error(budget)))
+        })
     }
 
     fn paste(&self) -> Option<Receiver<String>> {
         paste_lines(io::stdin().is_terminal(), Box::new(io::stdin()))
+    }
+}
+
+fn stdin_wait_error(wait: Wait) -> Error {
+    match wait.limit {
+        Limit::Operation => stdin_timeout(wait.duration),
+        Limit::Command => deadline::timeout(),
     }
 }
 
@@ -168,7 +190,15 @@ mod tests {
 
     #[test]
     fn the_timeout_names_the_limit() {
-        let error = stdin_timeout(Duration::from_secs(7));
+        let error = stdin_wait_error(Wait {
+            duration: Duration::from_secs(7),
+            limit: Limit::Operation,
+        });
         assert!(error.message().contains("stdin_timeout_secs (7)"));
+        let command = stdin_wait_error(Wait {
+            duration: Duration::from_secs(1),
+            limit: Limit::Command,
+        });
+        assert_eq!(command.kind(), ErrorKind::RequestTimeout);
     }
 }

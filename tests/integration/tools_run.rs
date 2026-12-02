@@ -120,6 +120,16 @@ fn tools_with_invalid_names_are_counted_not_named() {
     );
     let tools: Value = serde_json::from_str(&listed.out).unwrap();
     assert_eq!(tools[0]["name"], "a");
+    let modern_filtered = FakeSession::default()
+        .page(&[tool("a", &json!({}))], None)
+        .invalid_headers(2);
+    let (h, _log) = harness(modern_filtered);
+    let listed = h.run(&["tools", "demo"]);
+    assert_eq!(listed.code, 0);
+    assert_eq!(
+        warning(&listed),
+        json!({"warning": {"message": "skipped 2 tools with invalid x-mcp-header annotations"}})
+    );
 }
 
 #[test]

@@ -129,10 +129,13 @@ fn is_tchar(c: char) -> bool {
     c.is_ascii_alphanumeric() || "!#$%&'*+-.^_`|~/".contains(c)
 }
 
-/// The parameters of the `Bearer` challenges. A repeated parameter makes
-/// the header ambiguous, so it counts as malformed.
+/// The parameters of the `Bearer` challenge. A repeated `Bearer` challenge or
+/// repeated parameter within `Bearer` makes the header ambiguous, so it counts
+/// as malformed; parameters and `token68` credentials of other schemes are
+/// ignored.
 fn bearer_params(lexemes: &[Lexeme]) -> Option<Vec<(String, String)>> {
     let mut params: Vec<(String, String)> = Vec::new();
+    let mut seen_bearer = false;
     let mut in_bearer = false;
     let mut rest = lexemes;
     while !rest.is_empty() {
@@ -143,26 +146,62 @@ fn bearer_params(lexemes: &[Lexeme]) -> Option<Vec<(String, String)>> {
                 Lexeme::Token(value) | Lexeme::Quoted(value),
                 tail @ ..,
             ] => {
-                if params
-                    .iter()
-                    .any(|(seen, _)| seen.eq_ignore_ascii_case(key))
-                {
-                    return None;
-                }
                 if in_bearer {
+                    if params
+                        .iter()
+                        .any(|(seen, _)| seen.eq_ignore_ascii_case(key))
+                    {
+                        return None;
+                    }
                     params.push((key.clone(), value.clone()));
                 }
                 tail
             }
             [Lexeme::Token(scheme), tail @ ..] => {
-                in_bearer = scheme.eq_ignore_ascii_case("bearer");
-                tail
+                if scheme.eq_ignore_ascii_case("bearer") {
+                    if seen_bearer {
+                        return None;
+                    }
+                    seen_bearer = true;
+                    in_bearer = true;
+                    tail
+                } else {
+                    in_bearer = false;
+                    skip_token68(tail)
+                }
             }
             [Lexeme::Comma, tail @ ..] => tail,
             _ => return None,
         };
     }
     Some(params)
+}
+
+/// Skips an RFC 9110 `token68` credential (`token` plus optional `=` padding)
+/// on a non-`Bearer` challenge when it ends at a comma or the end of the header.
+fn skip_token68(rest: &[Lexeme]) -> &[Lexeme] {
+    if matches!(
+        rest,
+        [
+            Lexeme::Token(_),
+            Lexeme::Equals,
+            Lexeme::Token(_) | Lexeme::Quoted(_),
+            ..
+        ]
+    ) {
+        return rest;
+    }
+    let Some((Lexeme::Token(_), mut tail)) = rest.split_first() else {
+        return rest;
+    };
+    while let Some((Lexeme::Equals, after)) = tail.split_first() {
+        tail = after;
+    }
+    if matches!(tail, [] | [Lexeme::Comma, ..]) {
+        tail
+    } else {
+        rest
+    }
 }
 
 #[cfg(test)]
@@ -229,15 +268,37 @@ mod tests {
     fn other_schemes_parameters_are_ignored() {
         let challenge = parse(StatusCode::UNAUTHORIZED, &[b"DPoP scope=x, Bearer"]);
         assert_eq!(challenge, empty(401));
+        let step_up = parse(
+            StatusCode::FORBIDDEN,
+            &[
+                b"Bearer realm=\"mcp\", error=\"insufficient_scope\", scope=\"write\"",
+                b"DPoP realm=\"mcp\", error=\"insufficient_scope\", algs=\"ES256\"",
+            ],
+        );
+        assert!(step_up.insufficient_scope());
+        assert_eq!(step_up.scope.as_deref(), Some("write"));
+        for raw in [
+            &b"Negotiate YII==, Bearer scope=a"[..],
+            b"Negotiate YII, Bearer scope=a",
+            b"Bearer scope=a, Negotiate YII=",
+            b"Basic, Bearer scope=a",
+        ] {
+            assert_eq!(
+                parse(StatusCode::UNAUTHORIZED, &[raw]).scope.as_deref(),
+                Some("a")
+            );
+        }
     }
 
     #[test]
     fn a_malformed_or_oversized_header_has_no_parameters() {
         let long = format!("Bearer scope=\"{}\"", "a".repeat(MAX_HEADER_BYTES));
-        let cases: [&[u8]; 9] = [
+        let cases: [&[u8]; 11] = [
             b"Bearer scope=\"unterminated",
             b"Bearer scope=\"bad escape\\",
             b"Bearer scope=a, scope=b",
+            b"Bearer scope=a, Bearer scope=b",
+            b"Negotiate YII \"junk\", Bearer scope=a",
             b"Bearer scope==",
             b"Bearer @",
             br#"Bearer error="a\\b""#,

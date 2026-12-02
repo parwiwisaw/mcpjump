@@ -12,7 +12,7 @@ use crate::support::raw_mcp_server::{Fixture, Step};
 
 /// An SSE method-not-found error must fall back to Legacy Streamable.
 #[tokio::test]
-async fn cepo_exact_sse_error_falls_back_and_echoes_session() {
+async fn sse_method_not_found_error_falls_back_and_echoes_session() {
     let mut steps = vec![reply(
         "server/discover",
         error(0, -32601, &Value::Null),

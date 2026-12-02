@@ -358,8 +358,13 @@ impl mcpjump::sys::browser::BrowserOpener for CheckingInteraction<'_> {
 }
 
 impl mcpjump::sys::terminal::Terminal for CheckingInteraction<'_> {
-    fn read_stdin(&self, limit: u64, timeout: Duration) -> Result<String, mcpjump::error::Error> {
-        mcpjump::sys::terminal::Terminal::read_stdin(self.terminal, limit, timeout)
+    fn read_stdin(
+        &self,
+        limit: u64,
+        timeout: Duration,
+        deadline: Option<tokio::time::Instant>,
+    ) -> Result<String, mcpjump::error::Error> {
+        mcpjump::sys::terminal::Terminal::read_stdin(self.terminal, limit, timeout, deadline)
     }
 
     fn paste(&self) -> Option<tokio::sync::mpsc::Receiver<String>> {

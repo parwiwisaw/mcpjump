@@ -15,7 +15,9 @@ fn hosts_are_classified_by_literal_address() {
         ("https://8.8.8.8/", HostCategory::Public),
         ("https://[2001:db8::1]/", HostCategory::Public),
         ("http://localhost/", HostCategory::Loopback),
+        ("http://localhost./", HostCategory::Loopback),
         ("http://api.localhost/", HostCategory::Loopback),
+        ("http://api.localhost./", HostCategory::Loopback),
         ("http://127.0.0.2/", HostCategory::Loopback),
         ("http://0.0.0.0/", HostCategory::Loopback),
         ("http://[::1]/", HostCategory::Loopback),
@@ -86,6 +88,8 @@ fn each_rule_names_itself() {
         ),
         (PUBLIC, "https://169.254.169.254/token", address_rule),
         (PUBLIC, "https://127.0.0.1/token", address_rule),
+        (PUBLIC, "https://localhost.:8443/token", address_rule),
+        (PUBLIC, "https://sub.localhost./token", address_rule),
         (
             "https://10.0.0.5/mcp",
             "https://[fe80::1]/token",

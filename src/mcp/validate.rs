@@ -20,6 +20,25 @@ const REGEX_SIZE_LIMIT: usize = 1024 * 1024;
 /// The keywords that reference another schema.
 const REF_KEYWORDS: [&str; 3] = ["$ref", "$dynamicRef", "$recursiveRef"];
 
+/// Keywords whose object keys are user-chosen names, with subschemas as values.
+const SCHEMA_MAPS: [&str; 5] = [
+    "properties",
+    "patternProperties",
+    "dependentSchemas",
+    "$defs",
+    "definitions",
+];
+
+/// Keywords whose values hold literal instance data or name lists, never schemas.
+const DATA_KEYWORDS: [&str; 6] = [
+    "const",
+    "enum",
+    "default",
+    "examples",
+    "required",
+    "dependentRequired",
+];
+
 /// How a JSON value passed its structure limits.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Excess {
@@ -111,19 +130,36 @@ fn has_external_ref(schema: &Value) -> bool {
         match value {
             Value::Array(items) => stack.extend(items),
             Value::Object(map) => {
-                let external = REF_KEYWORDS.iter().any(|keyword| {
-                    map.get(*keyword)
-                        .is_some_and(|target| !target.as_str().is_some_and(|t| t.starts_with('#')))
-                });
-                if external {
+                if has_non_local_ref(map) {
                     return true;
                 }
-                stack.extend(map.values());
+                push_subschemas(map, &mut stack);
             }
             _ => {}
         }
     }
     false
+}
+
+fn has_non_local_ref(map: &Map<String, Value>) -> bool {
+    REF_KEYWORDS.iter().any(|keyword| {
+        map.get(*keyword)
+            .is_some_and(|target| !target.as_str().is_some_and(|t| t.starts_with('#')))
+    })
+}
+
+fn push_subschemas<'a>(map: &'a Map<String, Value>, stack: &mut Vec<&'a Value>) {
+    for (key, value) in map {
+        if DATA_KEYWORDS.contains(&key.as_str()) {
+            continue;
+        }
+        match value {
+            Value::Object(entries) if SCHEMA_MAPS.contains(&key.as_str()) => {
+                stack.extend(entries.values());
+            }
+            _ => stack.push(value),
+        }
+    }
 }
 
 fn check(schema: &Value, params: &Value) -> Result<(), Error> {
@@ -227,6 +263,24 @@ mod tests {
         let not_text = json!({"$ref": 5});
         assert_eq!(
             kind(&not_text, &json!({})),
+            Some(ErrorKind::SchemaTooComplex)
+        );
+        let named_ref = json!({
+            "type": "object",
+            "properties": {"$ref": {"type": "string"}},
+            "examples": [{"$ref": "https://a.example/x"}],
+            "default": {"$ref": "main"},
+            "const": {"$ref": "ok"}
+        });
+        assert_eq!(kind(&named_ref, &json!({"$ref": "ok"})), None);
+        let nested_external = json!({"properties": {"sub": {"$ref": "https://a.example/s.json"}}});
+        assert_eq!(
+            kind(&nested_external, &json!({})),
+            Some(ErrorKind::SchemaTooComplex)
+        );
+        let bad_properties = json!({"properties": 5});
+        assert_eq!(
+            kind(&bad_properties, &json!({})),
             Some(ErrorKind::SchemaTooComplex)
         );
     }

@@ -51,6 +51,13 @@ async fn the_stream_must_open_authorized_as_an_event_stream() {
 
 #[tokio::test]
 async fn the_endpoint_event_must_come_first_and_in_time() {
+    let with_retry = format!("retry: 3000\n\n{ENDPOINT}");
+    let (retried, _log) = sse(&with_retry, Arc::new(sse_answer)).await;
+    let opened = connect(forced(retried)).await.unwrap();
+    opened.session.close().await;
+    let spam_retry = format!("{}{ENDPOINT}", "retry: 100\n\n".repeat(5));
+    let (spammed, _log) = sse(&spam_retry, Arc::new(sse_answer)).await;
+    assert_eq!(connect_error(forced(spammed)).await, "protocol_error");
     let (other, _log) = sse("event: other\ndata: x\n\n", Arc::new(sse_answer)).await;
     assert_eq!(connect_error(forced(other)).await, "protocol_error");
     let (silent, _log) = sse("", Arc::new(sse_answer)).await;

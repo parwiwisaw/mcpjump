@@ -29,10 +29,10 @@ static ANY_INPUT: Value = Value::Bool(true);
 pub(crate) async fn run(args: RunArgs, context: &Context, deps: &Deps<'_>) -> Result<Reply, Error> {
     let name = ServerName::parse(&args.name)?;
     let limits = &context.config.limits;
-    let text = params_text(args.params.as_deref(), limits, deps.terminal)?;
-    let arguments = parse_params(&text, limits.max_json_depth)?;
     let timeout = args.timeout.unwrap_or(limits.tool_timeout_secs);
     let deadline = Instant::now() + Duration::from_secs(timeout);
+    let text = params_text(args.params.as_deref(), limits, deadline, deps.terminal)?;
+    let arguments = parse_params(&text, limits.max_json_depth)?;
     let entry = context.config.server(&name)?;
     let auth = Authorizer {
         context,
@@ -130,6 +130,7 @@ async fn call(
 fn params_text(
     raw: Option<&str>,
     limits: &Limits,
+    deadline: Instant,
     terminal: &dyn Terminal,
 ) -> Result<String, Error> {
     match raw {
@@ -137,6 +138,7 @@ fn params_text(
         Some(STDIN_PARAMS) => terminal.read_stdin(
             limits.max_params_bytes,
             Duration::from_secs(limits.stdin_timeout_secs),
+            Some(deadline),
         ),
         Some(inline)
             if u64::try_from(inline.len()).unwrap_or(u64::MAX) > limits.max_params_bytes =>

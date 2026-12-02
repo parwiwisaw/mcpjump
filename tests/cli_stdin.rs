@@ -56,3 +56,28 @@ fn stdin_left_open_times_out() {
     );
     drop(held_open);
 }
+
+#[test]
+fn stdin_left_open_obeys_shorter_run_timeout() {
+    let home = tempfile::tempdir().unwrap();
+    let config = "[limits]\nstdin_timeout_secs = 30\n\n\
+        [servers.demo]\nurl = \"https://a.example/mcp\"\n";
+    std::fs::write(home.path().join("config.toml"), config).unwrap();
+    let mut child = Command::new(env!("CARGO_BIN_EXE_mcpjump"))
+        .env("MCPJUMP_HOME", home.path())
+        .args(["run", "demo", "t", "-", "--timeout", "1"])
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    let mut held_open = child.stdin.take().unwrap();
+    held_open.write_all(b"{").unwrap();
+    let started = Instant::now();
+    let output = child.wait_with_output().unwrap();
+    assert!(started.elapsed() < Duration::from_secs(10));
+    assert_eq!(output.status.code(), Some(4));
+    let stderr = String::from_utf8(output.stderr).unwrap();
+    assert!(stderr.contains("\"request_timeout\""), "{stderr}");
+    drop(held_open);
+}

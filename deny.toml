@@ -17,7 +17,11 @@ all-features = true
 # Every advisory, unmaintained and yanked crate fails the check. An ignore
 # entry needs the advisory ID and a reason.
 yanked = "deny"
-ignore = []
+ignore = [
+    { id = "RUSTSEC-2026-0370", reason = "zbus-secret-service-keyring-store 1.0.1 depends on zbus 5.19; zvariant merged into zbus 6 with no security flaw" },
+    { id = "RUSTSEC-2026-0371", reason = "zbus-secret-service-keyring-store 1.0.1 depends on zbus 5.19; zbus_names merged into zbus 6 with no security flaw" },
+    { id = "RUSTSEC-2026-0372", reason = "zbus-secret-service-keyring-store 1.0.1 depends on zbus 5.19; zvariant_derive merged into zbus 6 with no security flaw" },
+]
 
 [licenses]
 # Permissive licenses compatible with distributing under MIT OR Apache-2.0.
